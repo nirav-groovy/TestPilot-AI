@@ -1,6 +1,9 @@
 #!/usr/bin/env node
 import { Command } from 'commander';
 import { logger } from '../utils/logger';
+import { Scanner } from '../core/scanner';
+import { CoverageAnalyzer } from '../core/coverage';
+import { TargetSelector } from '../core/selector';
 import * as dotenv from 'dotenv';
 import path from 'path';
 
@@ -26,17 +29,41 @@ program
       logger.debug('Verbose mode enabled');
     }
 
-    logger.debug(`Options: ${JSON.stringify(options)}`);
+    const threshold = parseInt(options.threshold, 10);
+    const maxFiles = parseInt(options.maxFiles, 10);
 
     try {
-      // Phase 2: Scanner (Planned)
-      logger.info('Scanning project...');
-      
-      // Placeholder for next phases
-      logger.success('Foundation established. Ready for discovery phase.');
+      // Phase 2: Discovery & Analysis
+      const scanner = new Scanner();
+      const projectInfo = await scanner.scan();
+
+      if (!projectInfo.hasJest) {
+        logger.warn('Jest not found in project. Initializing Jest...');
+        // Future: Optional auto-install
+      }
+
+      const analyzer = new CoverageAnalyzer();
+      const coverage = await analyzer.runCoverage();
+
+      const selector = new TargetSelector();
+      const targets = selector.selectTargets(coverage, {
+        threshold,
+        maxFiles,
+      });
+
+      if (targets.length === 0) {
+        logger.success('No targets identified. Coverage is above threshold!');
+        return;
+      }
+
+      // Phase 3: LLM Integration (Planned)
+      logger.info('Foundation established. Ready for Phase 3: LLM Test Generation.');
       
     } catch (error: any) {
       logger.error(`Fatal error: ${error.message}`);
+      if (options.verbose && error.stack) {
+        console.error(error.stack);
+      }
       process.exit(1);
     }
   });
